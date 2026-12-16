@@ -33,11 +33,13 @@ if "TotalCharges" in df.columns:
     )
 
 # Encode target variable
-df["Churn"] = df["Churn"].map({
-    "Yes": 1,
-    "No": 0
-})
-
+df["Churn"] = (
+    df["Churn"]
+    .astype(str)
+    .str.strip()
+    .str.lower()
+    .map({"yes": 1, "no": 0})
+)
 # Remove rows with missing target values
 df = df.dropna(subset=["Churn"])
 
