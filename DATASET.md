@@ -1,20 +1,24 @@
+
 # 📂 Dataset Documentation
 
 ## 1. Dataset Overview
 
 This project uses the **Telco Customer Churn Dataset**, which contains customer information from a telecommunications service provider.
 
-The dataset is used to train and evaluate machine learning classification models that predict whether a customer will leave the service.
+The dataset is used to train and evaluate machine learning classification models that predict whether a customer is likely to leave the service.
 
-- **Dataset File:** `data/churn.csv`
-- **Total Records:** 7,043
-- **Total Columns:** 21
-- **Target Variable:** `Churn`
-- **Problem Type:** Binary Classification
+| Property | Details |
+|---|---|
+| Dataset File | `data/churn.csv` |
+| Total Records | 7,043 |
+| Total Columns | 21 |
+| Target Variable | `Churn` |
+| Problem Type | Binary Classification |
+| Prediction Classes | Yes (1), No (0) |
 
 ## 2. Dataset Features
 
-The dataset contains information about customers, including:
+The dataset contains information about customers across several categories.
 
 | Feature Category | Description |
 |---|---|
@@ -24,47 +28,93 @@ The dataset contains information about customers, including:
 | Charges | Monthly Charges and Total Charges |
 | Customer Identifier | customerID |
 
+The `customerID` column uniquely identifies customers. It is removed before training because it is an identifier rather than a meaningful predictive feature.
+
 ## 3. Target Variable
 
-The target variable is `Churn`, which indicates whether a customer has left the service.
+The target variable is `Churn`.
 
-It is converted into binary values during preprocessing:
+It indicates whether a customer has left the telecommunications service.
 
 | Original Value | Encoded Value |
 |---|---:|
 | Yes | 1 |
 | No | 0 |
 
-This allows the classification models to work with numerical target labels.
+The target is converted into numerical values so that classification algorithms can process it.
 
 ## 4. Data Preprocessing
 
-The following preprocessing operations are performed before model training:
+The following preprocessing operations are performed:
 
-1. **Remove Customer Identifier:** The `customerID` column is removed because it is an identifier rather than a meaningful predictive feature.
-2. **Numerical Conversion:** The `TotalCharges` column is converted into numeric values. Invalid or empty entries are treated as missing values.
-3. **Target Encoding:** The `Churn` column is converted into binary values.
-4. **Missing Target Handling:** Rows with missing target values are removed.
-5. **Numerical Imputation:** Missing numerical values are filled using the median.
-6. **Categorical Imputation:** Missing categorical values are filled using the most frequent value.
-7. **Feature Scaling:** Numerical features are standardized using `StandardScaler`.
-8. **Categorical Encoding:** Categorical features are transformed using `OneHotEncoder` with `handle_unknown="ignore"`.
+1. **Remove Customer Identifier:** Removes `customerID` because it is not used as a predictive feature.
+2. **Numerical Conversion:** Converts `TotalCharges` into numeric values. Invalid or empty entries are treated as missing values.
+3. **Target Normalization:** Removes unnecessary whitespace and converts target labels to lowercase before mapping them to binary values.
+4. **Missing Target Handling:** Removes rows where the target variable cannot be mapped to a valid class.
+5. **Numerical Imputation:** Fills missing numerical values using the median.
+6. **Categorical Imputation:** Fills missing categorical values using the most frequent value.
+7. **Feature Scaling:** Uses `StandardScaler` to standardize numerical features.
+8. **Categorical Encoding:** Uses `OneHotEncoder` with `handle_unknown="ignore"` to transform categorical features into numerical representations.
 
-## 5. Data Leakage Prevention
+## 5. Train-Test Split
 
-The project uses Scikit-learn Pipelines and a `ColumnTransformer` to organize preprocessing and model training.
+The dataset is divided into training and testing subsets using:
 
-The dataset is divided using a stratified 80-20 train-test split with `random_state=42`.
+- Test size: 20%
+- Training size: 80%
+- Random state: 42
+- Stratification: Enabled
 
-Preprocessing transformations are fitted on the training data and then applied to the test data. This helps prevent information from the test set from leaking into model training.
+Stratification helps preserve the distribution of the target classes across both subsets.
 
-## 6. Purpose of the Dataset
+## 6. Data Leakage Prevention
 
-The dataset supports the project's objective of comparing classification algorithms and evaluating their ability to identify customer churn.
+The project uses Scikit-learn `Pipeline` and `ColumnTransformer` to combine preprocessing and model training.
 
-It is used by:
+The preprocessing transformations are fitted on the training data and then applied to the testing data.
 
-- `train_model.py` for model training and evaluation.
-- `test_model.py` for automated pipeline testing.
-- `app.py` for the interactive Streamlit dashboard.
+This prevents the test dataset from influencing the preprocessing parameters learned during model training.
 
+## 7. Models Used
+
+Two classification algorithms are implemented:
+
+### Logistic Regression
+
+A linear classification algorithm used to predict the probability of a customer belonging to a particular class.
+
+### Random Forest
+
+An ensemble learning algorithm that combines multiple decision trees to make classification predictions.
+
+Both models are evaluated using the same train-test split.
+
+## 8. Evaluation Metrics
+
+The models are evaluated using:
+
+| Metric | Purpose |
+|---|---|
+| Accuracy | Measures the proportion of correct predictions |
+| Precision | Measures how many predicted positive cases are actually positive |
+| Recall | Measures how many actual positive cases are correctly identified |
+| F1-Score | Combines precision and recall into a single metric |
+| Confusion Matrix | Displays correct and incorrect predictions by class |
+
+## 9. Files Using the Dataset
+
+| File | Purpose |
+|---|---|
+| `train_model.py` | Trains and evaluates the classification models |
+| `test_model.py` | Tests the machine learning pipeline |
+| `app.py` | Displays model performance through a Streamlit dashboard |
+
+## 10. Dataset Source and Attribution
+
+The dataset is commonly distributed as the IBM Telco Customer Churn sample dataset.
+
+**Important:** Confirm the original download source and applicable usage terms for the exact CSV included in this repository. Add the verified source URL and attribution here before presenting the dataset provenance as confirmed.
+
+## 11. Project Objective
+
+The dataset supports the project's objective of understanding a machine learning classification workflow and comparing the performance of different classification algorithms for customer churn prediction.

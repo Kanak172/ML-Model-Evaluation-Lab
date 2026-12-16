@@ -22,22 +22,33 @@ from sklearn.metrics import (
 
 st.set_page_config(
     page_title="ML Model Evaluation Lab",
+    page_icon="📊",
     layout="wide"
 )
 
 st.title("📊 ML Model Evaluation Lab")
+
 st.markdown(
-    "Comparing Machine Learning Models for Customer Churn Prediction"
+    """
+    Compare machine learning models for **customer churn prediction**.
+
+    This dashboard trains Logistic Regression and Random Forest
+    classifiers and compares their performance using evaluation metrics
+    and confusion matrices.
+    """
 )
 
 
 @st.cache_resource
 def load_and_train_models():
 
-    print("Loading dataset...")
-
+    # Load dataset
     df = pd.read_csv("data/churn.csv")
     original_shape = df.shape
+
+    # Validate required target column
+    if "Churn" not in df.columns:
+        raise ValueError("The dataset must contain a 'Churn' column.")
 
     # Remove customer ID
     if "customerID" in df.columns:
@@ -46,20 +57,36 @@ def load_and_train_models():
     # Convert TotalCharges to numeric
     if "TotalCharges" in df.columns:
         df["TotalCharges"] = pd.to_numeric(
-            df["TotalCharges"], errors="coerce"
+            df["TotalCharges"],
+            errors="coerce"
         )
 
-    # Encode target variable
-    df["Churn"] = df["Churn"].map({
-        "Yes": 1,
-        "No": 0
-    })
+    # Normalize and encode target variable
+    df["Churn"] = (
+        df["Churn"]
+        .astype(str)
+        .str.strip()
+        .str.lower()
+        .map({
+            "yes": 1,
+            "no": 0
+        })
+    )
 
+    # Remove rows with invalid target values
     df = df.dropna(subset=["Churn"])
+
+    if df.empty:
+        raise ValueError("No valid target labels were found.")
 
     # Separate features and target
     X = df.drop(columns=["Churn"])
     y = df["Churn"].astype(int)
+
+    if y.nunique() != 2:
+        raise ValueError(
+            "The target variable must contain both binary classes."
+        )
 
     # Identify feature types
     numeric_features = X.select_dtypes(
@@ -67,7 +94,7 @@ def load_and_train_models():
     ).columns.tolist()
 
     categorical_features = X.select_dtypes(
-        include=["object"]
+        include=["object", "category"]
     ).columns.tolist()
 
     # Numerical preprocessing
@@ -88,7 +115,7 @@ def load_and_train_models():
         ("cat", categorical_transformer, categorical_features)
     ])
 
-    # Train-test split
+    # Stratified train-test split
     X_train, X_test, y_train, y_test = train_test_split(
         X,
         y,
@@ -103,7 +130,6 @@ def load_and_train_models():
             max_iter=1000,
             random_state=42
         ),
-
         "Random Forest": RandomForestClassifier(
             random_state=42
         )
@@ -111,6 +137,7 @@ def load_and_train_models():
 
     results = {}
 
+    # Train and evaluate each model
     for name, model in models.items():
 
         pipeline = Pipeline(steps=[
@@ -120,88 +147,146 @@ def load_and_train_models():
 
         pipeline.fit(X_train, y_train)
 
-        y_pred = pipeline.predict(X_test)
+        predictions = pipeline.predict(X_test)
 
         results[name] = {
-            "accuracy": accuracy_score(y_test, y_pred),
+            "accuracy": accuracy_score(y_test, predictions),
             "precision": precision_score(
-                y_test, y_pred, zero_division=0
+                y_test,
+                predictions,
+                zero_division=0
             ),
             "recall": recall_score(
-                y_test, y_pred, zero_division=0
+                y_test,
+                predictions,
+                zero_division=0
             ),
             "f1": f1_score(
-                y_test, y_pred, zero_division=0
+                y_test,
+                predictions,
+                zero_division=0
             ),
-            "cm": confusion_matrix(y_test, y_pred)
+            "cm": confusion_matrix(
+                y_test,
+                predictions,
+                labels=[0, 1]
+            )
         }
 
-    return results, original_shape
+    return results, original_shape, len(df)
 
 
-with st.spinner("Training models and loading metrics..."):
-    results, shape = load_and_train_models()
+try:
+    with st.spinner("Training models and calculating metrics..."):
+        results, dataset_shape, processed_rows = load_and_train_models()
+
+except (FileNotFoundError, ValueError) as error:
+    st.error(f"Unable to process the dataset: {error}")
+    st.stop()
 
 
 # Dataset information
-st.sidebar.header("Dataset Info")
-st.sidebar.write(
-    f"Dataset Shape: {shape[0]} rows, {shape[1]} columns"
+st.sidebar.header("📂 Dataset Information")
+
+st.sidebar.metric(
+    "Original Records",
+    dataset_shape[0]
+)
+
+st.sidebar.metric(
+    "Original Columns",
+    dataset_shape[1]
+)
+
+st.sidebar.metric(
+    "Rows Used for Training",
+    processed_rows
+)
+
+st.sidebar.caption(
+    "The training rows exclude records with invalid target labels."
 )
 
 
 # Model performance comparison
 st.subheader("🏆 Model Performance Comparison")
 
-metrics_df = pd.DataFrame({
-    name: [
-        res["accuracy"],
-        res["precision"],
-        res["recall"],
-        res["f1"]
+metrics_df = pd.DataFrame(
+    {
+        name: [
+            res["accuracy"],
+            res["precision"],
+            res["recall"],
+            res["f1"]
+        ]
+        for name, res in results.items()
+    },
+    index=[
+        "Accuracy",
+        "Precision",
+        "Recall",
+        "F1-Score"
     ]
-    for name, res in results.items()
-}, index=[
-    "Accuracy",
-    "Precision",
-    "Recall",
-    "F1-Score"
-])
+)
 
 st.dataframe(
     metrics_df.style.format("{:.4f}").highlight_max(
-        axis=1, color="lightgreen"
+        axis=1,
+        color="lightgreen"
     ),
     use_container_width=True
+)
+
+
+# Best model based on accuracy
+best_model = max(
+    results,
+    key=lambda name: results[name]["accuracy"]
+)
+
+st.success(
+    f"Best model by accuracy in this evaluation: {best_model}"
 )
 
 
 # Confusion matrices
 st.subheader("📉 Confusion Matrices")
 
-cols = st.columns(len(results))
+st.caption(
+    "Rows represent actual classes; columns represent predicted classes."
+)
 
-for i, (name, res) in enumerate(results.items()):
+columns = st.columns(len(results))
 
-    with cols[i]:
+for index, (name, result) in enumerate(results.items()):
+
+    with columns[index]:
 
         st.markdown(f"**{name}**")
 
-        fig, ax = plt.subplots(figsize=(4, 3))
+        figure, axis = plt.subplots(figsize=(4, 3))
 
         sns.heatmap(
-            res["cm"],
+            result["cm"],
             annot=True,
             fmt="d",
             cmap="Blues",
             cbar=False,
-            ax=ax
+            xticklabels=["No Churn", "Churn"],
+            yticklabels=["No Churn", "Churn"],
+            ax=axis
         )
 
-        ax.set_xlabel("Predicted")
-        ax.set_ylabel("Actual")
-        ax.set_xticklabels(["No Churn", "Churn"])
-        ax.set_yticklabels(["No Churn", "Churn"])
+        axis.set_xlabel("Predicted")
+        axis.set_ylabel("Actual")
+        axis.set_title(name)
 
-        st.pyplot(fig)
-        plt.close(fig)
+        st.pyplot(figure)
+        plt.close(figure)
+
+
+st.divider()
+
+st.caption(
+    "ML Model Evaluation Lab | Built with Python, Scikit-learn and Streamlit"
+)
